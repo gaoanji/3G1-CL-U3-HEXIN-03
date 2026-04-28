@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短文填空互动练习</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&display=swap');
+        
+        body {
+            background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+            background-image: 
+                radial-gradient(rgba(255,255,255,0.5) 2px, transparent 2px), 
+                radial-gradient(rgba(255,255,255,0.3) 2px, transparent 2px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            font-family: 'ZCOOL KuaiLe', 'Comic Sans MS', sans-serif;
+            color: #333;
+            padding-bottom: 50px;
+        }
+
+        .word-pill {
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 2px solid #86efac;
+        }
+
+        .word-pill:hover {
+            transform: scale(1.1) translateY(-3px);
+            box-shadow: 0 6px 12px rgba(22, 163, 74, 0.3);
+            border-color: #22c55e;
+        }
+
+        .blank-input {
+            border-bottom: 3px dashed #16a34a;
+            background: rgba(255, 255, 255, 0.6);
+            text-align: center;
+            outline: none;
+            transition: all 0.3s;
+            border-radius: 8px 8px 0 0;
+            padding: 0 4px;
+            cursor: pointer;
+        }
+
+        .blank-input:focus, .blank-input.active-blank {
+            border-bottom: 4px solid #f59e0b;
+            background: #fef3c7;
+            transform: scale(1.05);
+        }
+
+        .blank-input.correct {
+            border-bottom: 3px solid #10b981;
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+            pointer-events: none;
+            font-weight: bold;
+        }
+
+        rt.pinyin {
+            font-family: Arial, sans-serif;
+            font-size: 0.45em;
+            color: #6b7280;
+            opacity: 0;
+            transition: opacity 0.3s;
+            transform: translateY(-2px);
+        }
+
+        .show-pinyin rt.pinyin {
+            opacity: 1;
+        }
+
+        .translation-text {
+            display: none;
+            font-family: 'Comic Sans MS', Arial, sans-serif;
+        }
+
+        .show-translation .translation-text {
+            display: block;
+        }
+
+        ruby {
+            margin-right: 1px;
+        }
+
+        /* Tooltip Styles */
+        .tooltip-content {
+            visibility: hidden;
+            opacity: 0;
+            position: absolute;
+            bottom: 120%;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background-color: white;
+            text-align: left;
+            padding: 14px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+            width: max-content;
+            max-width: 260px;
+            z-index: 50;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            border: 3px solid #86efac;
+            font-family: sans-serif;
+        }
+        
+        .tooltip-content::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -10px;
+            border-width: 10px;
+            border-style: solid;
+            border-color: #86efac transparent transparent transparent;
+        }
+        .tooltip-content::before {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -7px;
+            margin-top: -3px;
+            border-width: 7px;
+            border-style: solid;
+            border-color: white transparent transparent transparent;
+            z-index: 1;
+        }
+
+        .word-pill-container:hover .tooltip-content {
+            visibility: visible;
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Modals */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal-content {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4 sm:px-8">
+
+    <div class="max-w-5xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-green-300">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-green-50 to-emerald-100 p-6 flex flex-wrap gap-4 justify-between items-center border-b-4 border-green-200 relative overflow-hidden">
+            <div class="absolute -right-8 -bottom-8 text-9xl opacity-10 text-green-600 pointer-events-none">
+                <i class="fas fa-leaf"></i>
+            </div>
+            
+            <div class="relative z-10">
+                <h1 class="text-3xl font-bold text-green-700 tracking-wider flex items-center gap-3">
+                    <i class="fas fa-file-alt"></i> （四）短文填空
+                </h1>
+                <p class="text-gray-600 mt-2 text-lg">根据短文的内容，选择适当的词语，填写在横线上。</p>
+            </div>
+            <div class="flex flex-wrap gap-3 relative z-10">
+                <button onclick="togglePinyin()" class="bg-yellow-400 hover:bg-yellow-500 text-white font-bold py-2 px-5 rounded-full shadow-md transition transform hover:scale-105 flex items-center gap-2">
+                    <i class="fas fa-font"></i> Pinyin 拼音
+                </button>
+                <button onclick="toggleTranslation()" class="bg-blue-400 hover:bg-blue-500 text-white font-bold py-2 px-5 rounded-full shadow-md transition transform hover:scale-105 flex items-center gap-2">
+                    <i class="fas fa-language"></i> Translate 翻译
+                </button>
+                <button onclick="showHint()" class="bg-pink-400 hover:bg-pink-500 text-white font-bold py-2 px-5 rounded-full shadow-md transition transform hover:scale-105 flex items-center gap-2">
+                    <i class="fas fa-lightbulb"></i> Hint 提示
+                </button>
+            </div>
+        </div>
+
+        <!-- Word Bank -->
+        <div class="px-8 py-6 bg-emerald-50 border-b-2 border-emerald-100 flex flex-col items-center">
+            <p class="text-sm font-bold text-emerald-600 mb-4 tracking-widest"><i class="fas fa-hand-pointer mr-1"></i> 词语银行 (Word Bank): 点击下方词语即可填入发光的空格</p>
+            <div id="word-bank-container" class="flex flex-wrap justify-center gap-4 md:gap-8">
+                <!-- Word pills injected here -->
+            </div>
+        </div>
+
+        <!-- Passage Content -->
+        <div id="exercise-container" class="p-6 sm:p-10 bg-white">
+            <!-- Paragraphs will be injected here -->
+        </div>
+
+        <!-- Submission Area -->
+        <div class="p-6 bg-slate-50 border-t-4 border-gray-100 text-center relative">
+            <button id="submitBtn" onclick="submitExercise()" class="hidden relative z-10 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-xl transition transform hover:scale-105">
+                <i class="fas fa-paper-plane mr-2"></i> 提交答案 (Submit)
+            </button>
+            <p id="progressText" class="mt-4 text-gray-500 font-sans font-medium text-lg relative z-10">已完成: <span id="completedCount" class="text-green-600 font-bold">0</span> / 4</p>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedbackModal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-50 flex justify-center items-center backdrop-blur-sm">
+        <div class="modal-content bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full mx-4 text-center border-8">
+            <div id="feedbackIcon" class="text-6xl mb-4"></div>
+            <h2 id="feedbackTitle" class="text-3xl font-bold mb-4"></h2>
+            <div id="feedbackMessage" class="text-lg text-gray-700 space-y-3 font-sans"></div>
+            <button onclick="closeModal('feedbackModal')" class="mt-6 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-full shadow-md w-full text-xl transition transform hover:scale-105">
+                知道了 (Got it)
+            </button>
+        </div>
+    </div>
+
+    <!-- Hint Modal -->
+    <div id="hintModal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-50 flex justify-center items-center backdrop-blur-sm">
+        <div class="modal-content bg-white p-6 md:p-8 rounded-3xl shadow-2xl max-w-3xl w-full mx-4 max-h-[85vh] overflow-y-auto border-4 border-pink-200">
+            <div class="flex justify-between items-center mb-6 sticky top-0 bg-white z-10 pb-2 border-b-2 border-pink-100">
+                <h2 class="text-2xl font-bold text-pink-600"><i class="fas fa-book-open mr-2"></i> 备选词库 (Word Bank)</h2>
+                <button onclick="closeModal('hintModal')" class="text-gray-400 hover:text-gray-600 text-3xl"><i class="fas fa-times-circle"></i></button>
+            </div>
+            <div id="hintContent" class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-sans"></div>
+        </div>
+    </div>
+
+    <!-- Final Result Modal -->
+    <div id="resultModal" class="fixed inset-0 bg-black bg-opacity-80 hidden z-50 flex justify-center items-center backdrop-blur-md">
+        <div class="modal-content bg-white p-8 md:p-12 rounded-3xl shadow-2xl max-w-3xl w-full mx-4 text-center relative overflow-hidden border-8 border-green-300">
+            <div class="absolute top-0 left-0 w-full h-4 bg-gradient-to-r from-green-400 via-teal-500 to-emerald-500"></div>
+            
+            <div class="text-6xl mb-4 text-yellow-400"><i class="fas fa-medal"></i></div>
+            <h2 class="text-4xl font-bold text-green-600 mb-2">太棒啦！(Awesome!)</h2>
+            <p class="text-gray-500 mb-8 font-sans text-lg">你完成了短文填空练习！</p>
+            
+            <div class="flex justify-center gap-6 mb-8">
+                <div class="bg-orange-50 p-6 rounded-2xl w-36 border-2 border-orange-200 shadow-inner">
+                    <p class="text-orange-800 text-sm font-bold">答对题数</p>
+                    <p class="text-5xl font-bold text-orange-500 mt-2" id="finalScore">4</p>
+                </div>
+                <div class="bg-teal-50 p-6 rounded-2xl w-36 border-2 border-teal-200 shadow-inner">
+                    <p class="text-teal-800 text-sm font-bold">总用时</p>
+                    <p class="text-3xl font-bold text-teal-500 mt-4 font-sans" id="finalTime">00:00</p>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button onclick="downloadReport()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-full shadow-lg text-lg transition transform hover:scale-105 flex items-center justify-center gap-2">
+                    <i class="fas fa-file-excel"></i> 下载学习报告 (Download Report)
+                </button>
+                <button onclick="location.reload()" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-8 rounded-full shadow-lg text-lg transition transform hover:scale-105 flex items-center justify-center gap-2">
+                    <i class="fas fa-redo"></i> 再玩一次 (Play Again)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data Dictionary ---
+        const dictionary = {
+            "感恩": { py: "gǎn ēn", zh: "对别人所给的帮助表示感激", en: "grateful / thankful", ex: "我们要学会感恩父母。" },
+            "援手": { py: "yuán shǒu", zh: "援助；帮忙", en: "helping hand", ex: "他向灾区伸出了援手。" },
+            "粽子": { py: "zòng zi", zh: "端午节吃的食品，用竹叶裹糯米煮熟", en: "sticky rice dumpling", ex: "奶奶包的粽子很好吃。" },
+            "困难": { py: "kùn nan", zh: "事情复杂，阻碍多", en: "difficulty", ex: "遇到困难不要放弃。" },
+            "组织": { py: "zǔ zhī", zh: "安排分散的人或事物使具有一定的系统性或整体性", en: "organize", ex: "学校组织大家去露营。" }
+        };
+
+        const wordBankOrder = ["感恩", "援手", "粽子", "困难", "组织"];
+
+        // Passage Data using segments for clean rendering
+        const paragraphsData = [
+            {
+                en: "In the community where I lived as a child, residents displayed a spirit of mutual help and friendship. Every year during the Dragon Boat Festival, several neighbors would organize celebration activities, inviting everyone to the void deck to taste zongzi together. Neighbors would also organize lantern-carrying activities for the children during the Mid-Autumn Festival.",
+                segments: [
+                    { t: 'text', c: '在我小时候居住的社区里，居民都发挥互助友爱的精神。每年的端午节，几个邻居都会', py: 'zài wǒ xiǎo shí hou jū zhù de shè qū lǐ _ jū mín dōu fā huī hù zhù yǒu ài de jīng shén _ měi nián de duān wǔ jié _ jǐ gè lín jū dōu huì' },
+                    { t: 'blank', id: 1, ans: '组织' },
+                    { t: 'text', c: '庆祝活动，请大家到组屋底层一起品尝', py: 'qìng zhù huó dòng _ qǐng dà jiā dào zǔ wū dǐ céng yì qǐ pǐn cháng' },
+                    { t: 'blank', id: 2, ans: '粽子' },
+                    { t: 'text', c: '。邻居也会在中秋节给小朋友举办提灯笼的活动。', py: '_ lín jū yě huì zài zhōng qiū jié gěi xiǎo péng yǒu jǔ bàn tí dēng lóng de huó dòng _' }
+                ]
+            },
+            {
+                en: "I remember at that time, no matter who among the neighbors encountered difficulties, someone would lend a helping hand. Such a spirit of mutual help and friendship is worth carrying forward.",
+                segments: [
+                    { t: 'text', c: '我记得当时邻居之间不管是谁遇到', py: 'wǒ jì de dāng shí lín jū zhī jiān bù guǎn shì shuí yù dào' },
+                    { t: 'blank', id: 3, ans: '困难' },
+                    { t: 'text', c: '，都会有人伸出', py: '_ dōu huì yǒu rén shēn chū' },
+                    { t: 'blank', id: 4, ans: '援手' },
+                    { t: 'text', c: '。这样互助友爱的精神，是值得我们发扬光大的。', py: '_ zhè yàng hù zhù yǒu ài de jīng shén _ shì zhí dé wǒ men fā yáng guāng dà de _' }
+                ]
+            }
+        ];
+
+        // --- State ---
+        let startTime;
+        let score = 0;
+        let totalBlanks = 4;
+        let completedBlanks = 0;
+        let activeInputId = null;
+        let wrongAttemptsRecord = [];
+
+        // --- Init ---
+        function init() {
+            startTime = new Date();
+            renderWordBank();
+            renderPassage();
+            
+            // Listen for clicks to manage active input
+            document.addEventListener('click', (e) => {
+                if (e.target.classList.contains('blank-input') && !e.target.disabled) {
+                    setActiveInput(e.target.id);
+                }
+            });
+            
+            // Set first input as active initially
+            findNextEmptyInput();
+        }
+
+        function createRuby(text, pinyinStr) {
+            if (!text) return '';
+            let pyArr = pinyinStr.split(' ');
+            let html = '';
+            let pyIndex = 0;
+
+            for(let i = 0; i < text.length; i++) {
+                const char = text[i];
+                if (/[，。、！（）？“”]/.test(char) || pyArr[pyIndex] === '_') {
+                    html += `<span class="text-gray-700 indent-0 inline-block font-normal">${char}</span>`;
+                    if (pyArr[pyIndex] === '_') pyIndex++;
+                } else {
+                    html += `<ruby class="inline-block text-center indent-0 mx-[1px]">${char}<rt class="pinyin text-gray-400 tracking-tighter">${pyArr[pyIndex] || ''}</rt></ruby>`;
+                    pyIndex++;
+                }
+            }
+            return html;
+        }
+
+        function renderWordBank() {
+            const container = document.getElementById('word-bank-container');
+            let html = '';
+            
+            wordBankOrder.forEach(word => {
+                const info = dictionary[word];
+                html += `
+                    <div class="relative inline-block word-pill-container">
+                        <div onclick="fillActiveInput('${word}')" class="word-pill px-6 py-2 bg-green-100 text-green-700 rounded-full text-2xl font-bold flex flex-col items-center justify-center">
+                            <span>${word}</span>
+                            <span class="text-xs text-green-500 font-normal mt-1">${info.py}</span>
+                        </div>
+                        
+                        <!-- Tooltip Content -->
+                        <div class="tooltip-content font-sans font-normal leading-relaxed tracking-normal text-base">
+                            <div class="text-xl font-bold text-green-600 mb-2 border-b border-green-100 pb-1 flex justify-between items-end">
+                                <span>${word}</span>
+                                <span class="text-sm font-medium text-gray-500">${info.py}</span>
+                            </div>
+                            <div class="text-sm text-gray-700 mb-1"><span class="font-bold text-gray-400 mr-1">中:</span>${info.zh}</div>
+                            <div class="text-sm text-blue-600"><span class="font-bold text-gray-400 mr-1">En:</span>${info.en}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderPassage() {
+            const container = document.getElementById('exercise-container');
+            let html = '';
+
+            paragraphsData.forEach((para, pIdx) => {
+                let paraHtml = `
+                    <div class="relative bg-slate-50 hover:bg-green-50 transition duration-300 p-6 md:p-8 rounded-3xl border border-gray-100 shadow-sm mb-8 leading-[3.5rem] md:leading-[4rem] text-2xl md:text-3xl font-sans tracking-wide">
+                `;
+
+                let readText = ''; 
+                let textHtml = `<div class="indent-8 text-justify">`; // Paragraph indent
+
+                para.segments.forEach(seg => {
+                    if (seg.t === 'text') {
+                        textHtml += createRuby(seg.c, seg.py);
+                        readText += seg.c.replace(/[，。]/g, ' ');
+                    } else if (seg.t === 'blank') {
+                        textHtml += `
+                            <span class="inline-block indent-0 align-middle -translate-y-1 mx-1 relative">
+                                <span class="text-sm text-green-500 font-bold absolute -left-4 top-1 drop-shadow-sm">${seg.id}.</span>
+                                <input type="text" id="input_${seg.id}" maxlength="2"
+                                    class="blank-input w-20 md:w-24 h-12 text-center text-2xl md:text-3xl text-emerald-700 font-bold"
+                                    data-answer="${seg.ans}"
+                                    onchange="checkAnswer(${seg.id}, this.value, '${seg.ans}')"
+                                    autocomplete="off">
+                            </span>
+                        `;
+                        readText += '什么什么'; // Skip reading the blank
+                    }
+                });
+                textHtml += `</div>`;
+                paraHtml += textHtml;
+
+                // Translation Block
+                paraHtml += `
+                    <div class="translation-text text-gray-500 text-base md:text-lg leading-relaxed mt-6 border-t-2 border-dashed border-gray-200 pt-4 indent-0">
+                        <i class="fas fa-globe-americas opacity-60 mr-2 text-blue-400"></i> ${para.en}
+                    </div>
+                `;
+
+                // Read Aloud Button
+                paraHtml += `
+                    <button onclick="readAloud('${readText}')" class="absolute top-4 right-4 w-12 h-12 rounded-full bg-teal-100 text-teal-600 hover:bg-teal-200 flex items-center justify-center transition transform hover:scale-110 shadow-sm indent-0" title="朗读此段 (Read Paragraph)">
+                        <i class="fas fa-volume-up text-xl"></i>
+                    </button>
+                `;
+
+                paraHtml += `</div>`;
+                html += paraHtml;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // --- Logic ---
+        function togglePinyin() { document.body.classList.toggle('show-pinyin'); }
+        function toggleTranslation() { document.body.classList.toggle('show-translation'); }
+
+        function setActiveInput(id) {
+            // Remove active class from all
+            document.querySelectorAll('.blank-input').forEach(el => el.classList.remove('active-blank'));
+            activeInputId = id;
+            const input = document.getElementById(id);
+            if(input) {
+                input.classList.add('active-blank');
+                input.focus();
+            }
+        }
+
+        function findNextEmptyInput() {
+            const nextEmpty = document.querySelector('.blank-input:not(:disabled)');
+            if(nextEmpty) {
+                setActiveInput(nextEmpty.id);
+            } else {
+                activeInputId = null;
+            }
+        }
+
+        function fillActiveInput(word) {
+            if (activeInputId) {
+                const input = document.getElementById(activeInputId);
+                if (!input.disabled) {
+                    input.value = word;
+                    // Trigger evaluation
+                    checkAnswer(activeInputId.replace('input_', ''), word, input.getAttribute('data-answer'));
+                }
+            } else {
+                // If nothing active, find first empty
+                findNextEmptyInput();
+                if(activeInputId) {
+                    fillActiveInput(word); // recursive call to fill the newly found one
+                }
+            }
+        }
+
+        function checkAnswer(qId, userVal, correctAnswer) {
+            userVal = userVal.trim();
+            if (!userVal) return;
+            
+            const input = document.getElementById(`input_${qId}`);
+
+            if (userVal === correctAnswer) {
+                handleCorrect(input);
+            } else {
+                handleIncorrect(input, userVal, correctAnswer, qId);
+            }
+        }
+
+        function handleCorrect(input) {
+            input.classList.remove('active-blank');
+            input.classList.add('correct');
+            input.disabled = true;
+            score++;
+            completedBlanks++;
+            updateProgress();
+            
+            showFeedbackModal('success', '答对啦！', '真棒，词语用得很准确！<br><span class="text-sm">(Excellent choice!)</span>');
+            
+            setTimeout(() => {
+                findNextEmptyInput();
+            }, 1500);
+        }
+
+        function handleIncorrect(input, userVal, correctAnswer, qId) {
+            let errorMsgHtml = `<p class="text-red-500 font-bold text-xl">词语搭配不太对哦。(Not quite right)</p>`;
+            
+            if (dictionary[userVal]) {
+                const wrongWordInfo = dictionary[userVal];
+                errorMsgHtml += `
+                    <div class="mt-4 p-5 border-2 border-red-200 bg-red-50 rounded-2xl text-left shadow-inner">
+                        <p class="mb-2 text-gray-700">你填的是：<span class="text-3xl text-red-500 font-bold mx-2 tracking-widest">${userVal}</span> (${wrongWordInfo.py})</p>
+                        <div class="h-px bg-red-200 my-3"></div>
+                        <p class="text-sm text-gray-700 mb-1"><span class="font-bold text-gray-500">中文 (Zh):</span> ${wrongWordInfo.zh}</p>
+                        <p class="text-sm text-gray-700 mb-2"><span class="font-bold text-gray-500">英文 (En):</span> <span class="text-blue-600">${wrongWordInfo.en}</span></p>
+                        <p class="text-sm text-gray-700"><span class="font-bold text-gray-500">例句 (Ex):</span> ${wrongWordInfo.ex}</p>
+                    </div>
+                    <p class="mt-5 font-bold text-gray-700 text-lg">请重新阅读句子，再选一个词吧！</p>
+                `;
+            } else {
+                errorMsgHtml += `<p class="mt-4 text-gray-600">请直接点击上方的绿色词语气泡填空。</p>`;
+            }
+
+            wrongAttemptsRecord.push({
+                time: new Date().toLocaleTimeString(),
+                blankNum: qId,
+                expected: correctAnswer,
+                userTyped: userVal
+            });
+
+            showFeedbackModal('error', '再想想看', errorMsgHtml);
+            input.value = ''; // clear
+            setTimeout(() => { setActiveInput(input.id); }, 300);
+        }
+
+        function updateProgress() {
+            document.getElementById('completedCount').innerText = completedBlanks;
+            if (completedBlanks === totalBlanks) {
+                const btn = document.getElementById('submitBtn');
+                btn.classList.remove('hidden');
+                btn.classList.add('animate-bounce');
+            }
+        }
+
+        // --- Modals ---
+        function showFeedbackModal(type, title, htmlMessage) {
+            const modal = document.getElementById('feedbackModal');
+            const icon = document.getElementById('feedbackIcon');
+            const titleEl = document.getElementById('feedbackTitle');
+            const msgEl = document.getElementById('feedbackMessage');
+            const contentBox = modal.querySelector('.modal-content');
+
+            if (type === 'success') {
+                icon.innerHTML = '<i class="fas fa-check-circle text-emerald-400"></i>';
+                titleEl.className = "text-3xl font-bold mb-4 text-emerald-500";
+                contentBox.style.borderColor = "#34d399";
+            } else {
+                icon.innerHTML = '<i class="fas fa-times-circle text-red-400 animate-pulse"></i>';
+                titleEl.className = "text-3xl font-bold mb-4 text-red-500";
+                contentBox.style.borderColor = "#f87171";
+            }
+
+            titleEl.innerText = title;
+            msgEl.innerHTML = htmlMessage;
+            modal.classList.remove('hidden');
+            
+            if(type === 'success') {
+                setTimeout(() => {
+                    if(!modal.classList.contains('hidden')) { closeModal('feedbackModal'); }
+                }, 1500);
+            }
+        }
+
+        function closeModal(modalId) { document.getElementById(modalId).classList.add('hidden'); }
+
+        function showHint() {
+            const modal = document.getElementById('hintModal');
+            const container = document.getElementById('hintContent');
+            container.innerHTML = '';
+
+            // Shuffle dictionary keys
+            let keys = Object.keys(dictionary);
+            for (let i = keys.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [keys[i], keys[j]] = [keys[j], keys[i]];
+            }
+
+            keys.forEach(word => {
+                const info = dictionary[word];
+                container.innerHTML += `
+                    <div class="p-5 border border-pink-200 rounded-2xl bg-white shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center gap-4 mb-3 border-b border-pink-50 pb-3">
+                            <span class="text-3xl font-bold text-pink-500 tracking-wider">${word}</span>
+                            <span class="text-sm font-medium bg-pink-50 text-pink-600 px-3 py-1 rounded-full">${info.py}</span>
+                        </div>
+                        <div>
+                            <p class="font-bold text-gray-600 text-sm mb-1"><i class="fas fa-book text-green-400 w-4"></i> ${info.zh}</p>
+                            <p class="font-bold text-slate-700 text-sm mb-2"><i class="fas fa-language text-blue-400 w-4"></i> ${info.en}</p>
+                            <p class="text-sm text-slate-500 bg-gray-50 p-2 rounded"><i class="fas fa-quote-left text-gray-300 w-4 text-xs"></i> ${info.ex}</p>
+                        </div>
+                    </div>
+                `;
+            });
+            modal.classList.remove('hidden');
+        }
+
+        // --- TTS ---
+        function readAloud(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.85; 
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("抱歉，你的浏览器不支持朗读功能。");
+            }
+        }
+
+        // --- Final Submission ---
+        function submitExercise() {
+            const endTime = new Date();
+            const timeDiff = Math.round((endTime - startTime) / 1000);
+            const minutes = Math.floor(timeDiff / 60);
+            const seconds = timeDiff % 60;
+            const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('finalTime').innerText = timeString;
+            document.getElementById('resultModal').classList.remove('hidden');
+        }
+
+        function downloadReport() {
+            let csvContent = "\uFEFF"; 
+            csvContent += "=== 短文填空练习报告 (Passage Fill-in-the-blanks Report) ===\n\n";
+            
+            csvContent += "【基础信息 Basic Info】\n";
+            csvContent += `总得分 (Score),${score}/4\n`;
+            csvContent += `用时 (Time),${document.getElementById('finalTime').innerText}\n`;
+            csvContent += `日期 (Date),${new Date().toLocaleString()}\n\n`;
+
+            csvContent += "【错题记录 Error Records】\n";
+            if (wrongAttemptsRecord.length === 0) {
+                csvContent += "太棒了！一次性全部答对！(Perfect score!)\n";
+            } else {
+                csvContent += "时间(Time),空格题号(Blank No.),正确答案(Correct Word),学生错选(Student Picked)\n";
+                wrongAttemptsRecord.forEach(record => {
+                    csvContent += `${record.time},第${record.blankNum}空,${record.expected},${record.userTyped}\n`;
+                });
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "短文填空练习报告_Chinese_Worksheet.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
